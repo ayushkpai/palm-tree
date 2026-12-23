@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Palm Tree — Coconut Catch</title>
+  <style>
+    :root {
+      --sand: #f3d9a4;
+      --sea: #2fa4c7;
+      --sky-top: #8fd3ff;
+      --sky-bot: #dff6ff;
+      --leaf: #2f8f4e;
+      --leaf-dark: #1f6b3a;
+      --trunk: #8a5a2b;
+      --trunk-dark: #6b4220;
+      --coconut: #6d4a2f;
+      --ui: #1f3b2c;
+      --panel: rgba(255, 251, 240, 0.92);
+      --accent: #f28c28;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: linear-gradient(180deg, #c9f0ff 0%, #f7ecd3 100%);
+      font-family: "Trebuchet MS", "Segoe UI", Tahoma, sans-serif;
+      color: var(--ui);
+    }
+
+    .game-wrap {
+      width: min(900px, 100%);
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      padding: 0 4px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1;
+      letter-spacing: 0.5px;
+      color: #1f5f3a;
+      text-shadow: 0 2px 0 rgba(255,255,255,0.6);
+    }
+
+    .title span {
+      color: var(--accent);
+    }
+
+    .tagline {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: #3f6a57;
+    }
+
+    .hud {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 2px solid rgba(31, 95, 58, 0.15);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 15px;
+      box-shadow: 0 4px 10px rgba(31, 59, 44, 0.08);
+      min-width: 96px;
+      text-align: center;
+    }
+
+    .pill .label {
+      font-weight: 600;
+      color: #5a7a6a;
+      margin-right: 4px;
+      font-size: 13px;
+    }
+
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(31, 59, 44, 0.18);
+      border: 4px solid #fff8e8;
+      background: #dff6ff;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      cursor: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(180deg, rgba(143, 211, 255, 0.18), rgba(31, 59, 44, 0.25));
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 2px solid rgba(31, 95, 58, 0.12);
+      border-radius: 20px;
+      padding: 28px 28px 24px;
+      max-width: 480px;
+      width: min(480px, 100%);
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(31, 59, 44, 0.15);
+    }
+
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 32px;
+      color: #1f5f3a;
+    }
+
+    .panel p {
+      margin: 0 0 10px;
+      line-height: 1.5;
+      color: #3f5f52;
+      font-size: 15px;
+    }
+
+    .panel .scoreline {
+      font-size: 18px;
+      margin: 10px 0 18px;
+      color: #1f5f3a;
+      font-weight: 700;
+    }
+
+    .controls-hint {
+      display: inline-block;
+      margin: 6px 0 18px;
+      padding: 10px 14px;
+      background: #f2f9f4;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #4a6a5c;
+      line-height: 1.6;
+    }
+
+    .controls-hint kbd {
+      font-family: inherit;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid #cfe0d6;
+      border-bottom-width: 2px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #1f5f3a;
+      font-size: 12px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      background: linear-gradient(180deg, #3aa86a, #2a8653);
+      color: #fff;
+      font: inherit;
+      font-size: 17px;
+      font-weight: 800;
+      padding: 13px 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #1f6640, 0 10px 18px rgba(31, 95, 58, 0.25);
+      transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.15s ease;
+      letter-spacing: 0.2px;
+    }
+
+    button:hover { filter: brightness(1.05); }
+    button:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #1f6640, 0 6px 12px rgba(31, 95, 58, 0.2);
+    }
+    button:focus-visible {
+      outline: 3px solid #f28c28;
+      outline-offset: 3px;
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 13px;
+      color: #5f7d6f;
+      padding: 0 4px;
+    }
+
+    @media (max-width: 640px) {
+      .header { flex-direction: column; align-items: flex-start; }
+      .hud { justify-content: flex-start; }
+      .panel { padding: 22px 18px 20px; }
+      .panel h2 { font-size: 28px; }
+      canvas { cursor: default; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrap">
+    <div class="header">
+      <div>
+        <h1 class="title">Palm <span>Tree</span></h1>
+        <p class="tagline">Catch the coconuts before they hit the sand!</p>
+      </div>
+      <div class="hud" aria-label="Game stats">
+        <div class="pill"><span class="label">Score</span><span id="score">0</span></div>
+        <div class="pill"><span class="label">Best</span><span id="best">0</span></div>
+        <div class="pill"><span class="label">Lives</span><span id="lives">3</span></div>
+      </div>
+    </div>
+
+    <div class="canvas-shell">
+      <canvas id="game" width="900" height="560" aria-label="Coconut catch game" role="img"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="panel">
+          <h2 id="overlay-title">Coconut Catch</h2>
+          <p id="overlay-text">Coconuts are dropping from the palm tree. Slide your basket to catch them!</p>
+          <div class="scoreline" id="overlay-score" style="display:none;"></div>
+          <div class="controls-hint" id="controls-hint">
+            <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move
+            &nbsp;&bull;&nbsp; Mouse or touch to drag
+          </div>
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button id="start-btn" type="button">Play</button>
+            <button id="boat-btn" type="button" style="display:none; background: linear-gradient(180deg, #4fc0d8, #2a93ad); box-shadow: 0 6px 0 #1f6f86, 0 10px 18px rgba(31, 95, 120, 0.25);">Ride the glass boat</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="footer-note">Tip: the longer you last, the faster the coconuts fall.</p>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+
+      const scoreEl = document.getElementById('score');
+      const bestEl = document.getElementById('best');
+      const livesEl = document.getElementById('lives');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayText = document.getElementById('overlay-text');
+      const overlayScore = document.getElementById('overlay-score');
+      const startBtn = document.getElementById('start-btn');
+      const boatBtn = document.getElementById('boat-btn');
+      const controlsHint = document.getElementById('controls-hint');
+
+      const STORAGE_KEY = 'palm-tree-best';
+
+      function loadBest() {
+        try { return Number(localStorage.getItem(STORAGE_KEY) || 0); } catch { return 0; }
+      }
+
+      function saveBest(value) {
+        try { localStorage.setItem(STORAGE_KEY, String(value)); } catch { /* ignore */ }
+      }
+
+      const state = {
+        mode: 'idle', // idle | playing | over | boat
+        score: 0,
+        best: loadBest(),
+        previousBest: loadBest(),
+        lives: 3,
+        time: 0,
+        animTime: 0,
+        spawnTimer: 0,
+        spawnInterval: 95,
+        speed: 2.2,
+        coconuts: [],
+        particles: [],
+        fish: [],
+        clouds: [
+          { x: 120, y: 70, s: 1.0, v: 0.18 },
+          { x: 480, y: 110, s: 0.8, v: 0.12 },
+          { x: 760, y: 60, s: 0.7, v: 0.15 }
+        ],
+        boatTimeLeft: 0,
+        boatUnlocked: false
+      };
+
+      const boat = {
+        x: W / 2,
+        y: H - 210,
+        w: 170,
+        h: 54,
+        targetX: W / 2,
+        targetY: H - 210,
+        bob: 0
+      };
+
+      const basket = {
+        w: 110,
+        h: 52,
+        x: W / 2,
+        y: H - 70,
+        speed: 7.2,
+        targetX: W / 2
+      };
+
+      const keys = { left: false, right: false };
+
+      bestEl.textContent = String(state.best);
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function resetGame() {
+        state.score = 0;
+        state.lives = 3;
+        state.time = 0;
+        state.spawnTimer = 40;
+        state.spawnInterval = 95;
+        state.speed = 2.2;
+        state.coconuts = [];
+        state.particles = [];
+        state.boatUnlocked = false;
+        state.previousBest = state.best;
+        basket.x = W / 2;
+        basket.targetX = W / 2;
+        boat.x = W / 2;
+        boat.y = H - 210;
+        boat.targetX = boat.x;
+        boat.targetY = boat.y;
+        boat.bob = 0;
+        syncHud();
+      }
+
+      function syncHud() {
+        scoreEl.textContent = String(state.score);
+        bestEl.textContent = String(state.best);
+        livesEl.textContent = String(state.lives);
+      }
+
+      function startGame() {
+        resetGame();
+        state.mode = 'playing';
+        overlay.classList.add('hidden');
+        boatBtn.style.display = 'none';
+      }
+
+      function gameOver() {
+        state.mode = 'over';
+        const isNewBest = state.score > state.previousBest;
+        if (state.score > state.best) {
+          state.best = state.score;
+          saveBest(state.best);
+        }
+        state.boatUnlocked = isNewBest;
+        syncHud();
+        overlayTitle.textContent = isNewBest ? 'New Best Score!' : 'Game Over';
+        overlayText.textContent = isNewBest
+          ? 'You beat your best score! As a reward, take a relaxing 2-minute ride in the glass boat.'
+          : (state.score >= 15
+            ? 'Nice catching! The palm tree is impressed.'
+            : 'The sand got that one. Want another round?');
+        overlayScore.style.display = 'block';
+        overlayScore.textContent = 'Score: ' + state.score + '  ·  Best: ' + state.best;
+        startBtn.textContent = 'Play again';
+        boatBtn.style.display = isNewBest ? 'inline-block' : 'none';
+        controlsHint.style.display = 'inline-block';
+        overlay.classList.remove('hidden');
+      }
+
+      function formatTime(ms) {
+        const total = Math.max(0, Math.ceil(ms / 1000));
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return m + ':' + String(s).padStart(2, '0');
+      }
+
+      function createFish() {
+        const colors = [
+          '#ffb347', '#ffcc66', '#7de3c1', '#7fd7ff', '#a7f0a2',
+          '#ff9aa8', '#ffd36e', '#9ad1ff', '#c7f07a', '#f7a6ff'
+        ];
+        const list = [];
+        const count = 1000;
+        for (let i = 0; i < count; i++) {
+          const depth = Math.random(); // 0 near surface, 1 deep
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          list.push({
+            x: Math.random() * W,
+            y: H - 320 + 30 + depth * 270 + Math.random() * 20,
+            vx: (0.15 + Math.random() * 0.6) * dir,
+            size: 3 + Math.random() * 5 + depth * 2,
+            color: colors[i % colors.length],
+            alpha: 0.35 + (1 - depth) * 0.45,
+            wiggle: Math.random() * Math.PI * 2,
+            wiggleAmp: 0.3 + Math.random() * 0.8,
+            wiggleSpeed: 0.01 + Math.random() * 0.02
+          });
+        }
+        state.fish = list;
+      }
+
+      function startBoatRide() {
+        if (!state.boatUnlocked) return;
+        state.mode = 'boat';
+        state.boatTimeLeft = 2 * 60 * 1000; // 2 minutes
+        boat.x = W * 0.5;
+        boat.y = H * 0.48;
+        boat.targetX = boat.x;
+        boat.targetY = boat.y;
+        boat.bob = 0;
+        createFish();
+        overlay.classList.add('hidden');
+        boatBtn.style.display = 'none';
+      }
+
+      function endBoatRide() {
+        state.mode = 'over';
+        overlayTitle.textContent = 'Boat ride over';
+        overlayText.textContent = 'Hope that was relaxing. Ready to catch more coconuts?';
+        overlayScore.style.display = 'block';
+        overlayScore.textContent = 'Score: ' + state.score + '  ·  Best: ' + state.best;
+        startBtn.textContent = 'Play again';
+        boatBtn.style.display = 'none';
+        controlsHint.style.display = 'inline-block';
+        overlay.classList.remove('hidden');
+      }
+
+      function spawnCoconut() {
+        // Spawn near the palm crown (tree sits around x = 690)
+        const crownX = 690;
+        const spread = 90;
+        const x = crownX + (Math.random() * 2 - 1) * spread;
+        const r = 14 + Math.random() * 5;
+        state.coconuts.push({
+          x: clamp(x, 40, W - 40),
+          y: 150 + Math.random() * 20,
+          r: r,
+          vy: state.speed + Math.random() * 0.8,
+          vx: (Math.random() * 2 - 1) * 0.6,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() * 2 - 1) * 0.04
+        });
+      }
+
+      function spawnCatchBurst(x, y) {
+        for (let i = 0; i < 10; i++) {
+          state.particles.push({
+            x, y,
+            vx: (Math.random() * 2 - 1) * 2.6,
+            vy: -Math.random() * 2.8 - 0.6,
+            life: 1,
+            decay: 0.02 + Math.random() * 0.02,
+            r: 2 + Math.random() * 2.5,
+            color: Math.random() > 0.5 ? '#f7e7a1' : '#c8f0a8'
+          });
+        }
+      }
+
+      function spawnSandBurst(x, y) {
+        for (let i = 0; i < 8; i++) {
+          state.particles.push({
+            x, y,
+            vx: (Math.random() * 2 - 1) * 2.2,
+            vy: -Math.random() * 1.8,
+            life: 1,
+            decay: 0.025 + Math.random() * 0.02,
+            r: 2 + Math.random() * 2,
+            color: '#e8c97a'
+          });
+        }
+      }
+
+      function updateBoat(dt) {
+        const step = dt || 16.67;
+        state.boatTimeLeft -= step;
+        if (state.boatTimeLeft <= 0) {
+          state.boatTimeLeft = 0;
+          endBoatRide();
+          return;
+        }
+
+        // Move fish
+        for (const f of state.fish) {
+          f.wiggle += f.wiggleSpeed * step;
+          f.x += f.vx * (step / 16.67);
+          f.y += Math.sin(f.wiggle) * f.wiggleAmp * 0.15;
+
+          // wrap around
+          const margin = 30;
+          if (f.vx > 0 && f.x > W + margin) f.x = -margin;
+          if (f.vx < 0 && f.x < -margin) f.x = W + margin;
+          if (f.y < H * 0.28) f.y = H * 0.28;
+          if (f.y > H - 20) f.y = H - 20;
+        }
+      }
+
+      function update(dt) {
+        const tick = dt ? dt / 16.67 : 1;
+        state.animTime += tick;
+
+        // Clouds always drift
+        for (const c of state.clouds) {
+          c.x += c.v * tick;
+          if (c.x > W + 100) c.x = -120;
+        }
+
+        // Particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.06;
+          p.life -= p.decay;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        if (state.mode === 'boat') {
+          updateBoat(dt);
+          return;
+        }
+
+        if (state.mode !== 'playing') return;
+
+        state.time++;
+
+        // Difficulty ramp
+        if (state.time % 600 === 0) {
+          state.speed = Math.min(5.2, state.speed + 0.25);
+          state.spawnInterval = Math.max(42, state.spawnInterval - 6);
+        }
+
+        // Input
+        if (keys.left) basket.x -= basket.speed;
+        if (keys.right) basket.x += basket.speed;
+
+        // Mouse/touch target easing (only when no keyboard input)
+        if (!keys.left && !keys.right) {
+          const dx = basket.targetX - basket.x;
+          if (Math.abs(dx) > 0.5) basket.x += dx * 0.22;
+        } else {
+          // Keep pointer target in sync so releasing keys doesn't snap the basket back
+          basket.targetX = basket.x;
+        }
+
+        basket.x = clamp(basket.x, basket.w / 2 + 8, W - basket.w / 2 - 8);
+
+        // Spawn
+        state.spawnTimer--;
+        if (state.spawnTimer <= 0) {
+          spawnCoconut();
+          // Occasional extra coconut at higher scores
+          if (state.score > 10 && Math.random() < 0.2) {
+            spawnCoconut();
+          }
+          state.spawnTimer = state.spawnInterval + Math.floor(Math.random() * 25);
+        }
+
+        // Update coconuts
+        const basketTop = basket.y - basket.h / 2;
+        const basketLeft = basket.x - basket.w / 2;
+        const basketRight = basket.x + basket.w / 2;
+
+        for (let i = state.coconuts.length - 1; i >= 0; i--) {
+          const c = state.coconuts[i];
+          c.vy += 0.035; // gentle gravity
+          c.x += c.vx;
+          c.y += c.vy;
+          c.rot += c.vr;
+
+          // Keep within bounds a bit
+          if (c.x < c.r) { c.x = c.r; c.vx *= -0.5; }
+          if (c.x > W - c.r) { c.x = W - c.r; c.vx *= -0.5; }
+
+          // Catch check (circle vs basket opening)
+          const withinX = c.x > basketLeft - c.r * 0.4 && c.x < basketRight + c.r * 0.4;
+          const withinY = c.y + c.r >= basketTop && c.y - c.r <= basketTop + 22 && c.vy > 0;
+          if (withinX && withinY) {
+            state.coconuts.splice(i, 1);
+            state.score += 1;
+            spawnCatchBurst(c.x, basketTop);
+            syncHud();
+            continue;
+          }
+
+          // Missed (hit sand)
+          if (c.y - c.r > H - 55) {
+            state.coconuts.splice(i, 1);
+            state.lives -= 1;
+            spawnSandBurst(c.x, H - 60);
+            syncHud();
+            if (state.lives <= 0) {
+              gameOver();
+              return;
+            }
+          }
+        }
+      }
+
+      function drawBackground() {
+        // Sky
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#8fd3ff');
+        sky.addColorStop(0.55, '#dff6ff');
+        sky.addColorStop(0.56, '#dff6ff');
+        sky.addColorStop(1, '#f7ecd3');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sun
+        ctx.save();
+        ctx.fillStyle = '#ffd86b';
+        ctx.beginPath();
+        ctx.arc(120, 100, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 216, 107, 0.5)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(120, 100, 52, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Clouds
+        for (const c of state.clouds) {
+          drawCloud(c.x, c.y, c.s);
+        }
+
+        // Ocean
+        ctx.fillStyle = '#4fc0d8';
+        ctx.fillRect(0, H - 170, W, 70);
+        ctx.fillStyle = '#79d7e8';
+        for (let i = 0; i < 8; i++) {
+          const x = i * 140 - 20;
+          ctx.beginPath();
+          ctx.ellipse(x, H - 165, 90, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Sand
+        ctx.fillStyle = '#f2d8a7';
+        ctx.fillRect(0, H - 110, W, 110);
+        ctx.fillStyle = '#ecd093';
+        ctx.beginPath();
+        ctx.ellipse(250, H - 95, 260, 40, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(760, H - 85, 280, 50, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sand speckles
+        ctx.fillStyle = 'rgba(160, 120, 60, 0.18)';
+        for (let i = 0; i < 60; i++) {
+          const x = (i * 97) % W;
+          const y = H - 85 + ((i * 37) % 75);
+          ctx.fillRect(x, y, 3, 2);
+        }
+      }
+
+      function drawCloud(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 46, 22, 0, 0, Math.PI * 2);
+        ctx.ellipse(-38, 8, 28, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(38, 10, 30, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(-5, -14, 26, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPalmTree() {
+        const baseX = 705;
+        const baseY = H - 95;
+
+        // Trunk
+        ctx.save();
+        ctx.strokeStyle = '#7a4f27';
+        ctx.lineWidth = 26;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(baseX, baseY);
+        ctx.quadraticCurveTo(baseX - 30, baseY - 90, baseX - 60, baseY - 170);
+        ctx.quadraticCurveTo(baseX - 80, baseY - 230, baseX - 55, baseY - 290);
+        ctx.stroke();
+
+        // Trunk highlight
+        ctx.strokeStyle = '#a06a3a';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(baseX - 6, baseY - 10);
+        ctx.quadraticCurveTo(baseX - 34, baseY - 95, baseX - 62, baseY - 175);
+        ctx.quadraticCurveTo(baseX - 80, baseY - 230, baseX - 58, baseY - 282);
+        ctx.stroke();
+
+        // Trunk segments
+        ctx.strokeStyle = 'rgba(75, 45, 20, 0.35)';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 9; i++) {
+          const t = i / 8;
+          const p = trunkPoint(baseX, baseY, t);
+          const angle = trunkAngle(baseX, baseY, t);
+          const dx = Math.cos(angle) * 14;
+          const dy = Math.sin(angle) * 14;
+          ctx.beginPath();
+          ctx.moveTo(p.x - dx, p.y - dy);
+          ctx.quadraticCurveTo(p.x + 6, p.y, p.x + dx, p.y + dy);
+          ctx.stroke();
+        }
+
+        // Crown position
+        const crownX = baseX - 55;
+        const crownY = baseY - 292;
+
+        // Fronds (back)
+        drawFrond(crownX, crownY, -2.5, 150, 46, '#1f6b3a');
+        drawFrond(crownX, crownY, -1.9, 165, 48, '#267a42');
+        drawFrond(crownX, crownY, 2.5, 150, 46, '#1f6b3a');
+        drawFrond(crownX, crownY, 1.9, 165, 48, '#267a42');
+
+        // Fronds (front)
+        drawFrond(crownX, crownY, -1.2, 175, 52, '#2f8f4e');
+        drawFrond(crownX, crownY, -0.45, 185, 54, '#3aa35a');
+        drawFrond(crownX, crownY, 0.2, 180, 54, '#2f9453');
+        drawFrond(crownX, crownY, 0.95, 175, 52, '#3aa35a');
+        drawFrond(crownX, crownY, 1.5, 160, 48, '#2f8f4e');
+
+        // Coconuts in crown
+        const nuts = [
+          { x: crownX - 18, y: crownY + 18, r: 13 },
+          { x: crownX + 2, y: crownY + 24, r: 14 },
+          { x: crownX + 20, y: crownY + 16, r: 12 },
+          { x: crownX - 2, y: crownY + 8, r: 11 }
+        ];
+        for (const n of nuts) {
+          drawCoconut(n.x, n.y, n.r, 0.2);
+        }
+
+        // Crown cap
+        ctx.fillStyle = '#6f8f3a';
+        ctx.beginPath();
+        ctx.ellipse(crownX, crownY + 2, 16, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Helpers to place trunk segments along the same curve
+      function trunkPoint(baseX, baseY, t) {
+        // Piecewise quadratic approximation matching the trunk drawing
+        if (t < 0.55) {
+          const tt = t / 0.55;
+          return quadPoint(
+            baseX, baseY,
+            baseX - 30, baseY - 90,
+            baseX - 60, baseY - 170,
+            tt
+          );
+        } else {
+          const tt = (t - 0.55) / 0.45;
+          return quadPoint(
+            baseX - 60, baseY - 170,
+            baseX - 80, baseY - 230,
+            baseX - 55, baseY - 290,
+            tt
+          );
+        }
+      }
+
+      function trunkAngle(baseX, baseY, t) {
+        const p1 = trunkPoint(baseX, baseY, Math.max(0, t - 0.01));
+        const p2 = trunkPoint(baseX, baseY, Math.min(1, t + 0.01));
+        return Math.atan2(p2.y - p1.y, p2.x - p1.x) + Math.PI / 2;
+      }
+
+      function quadPoint(x0, y0, cx, cy, x1, y1, t) {
+        const mt = 1 - t;
+        return {
+          x: mt * mt * x0 + 2 * mt * t * cx + t * t * x1,
+          y: mt * mt * y0 + 2 * mt * t * cy + t * t * y1
+        };
+      }
+
+      function drawFrond(cx, cy, angle, length, width, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        // Leaf stem/shape
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(length * 0.45, -width, length, width * 0.15);
+        ctx.quadraticCurveTo(length * 0.45, width * 0.6, 0, 0);
+        ctx.fill();
+
+        // Central rib
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(length * 0.45, -width * 0.15, length - 4, width * 0.1);
+        ctx.stroke();
+
+        // Leaflets
+        ctx.strokeStyle = 'rgba(20, 70, 35, 0.35)';
+        ctx.lineWidth = 1.5;
+        const steps = 10;
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const midY = -width * (1 - t) * 0.55 + width * 0.1 * t;
+          const x = length * t;
+          ctx.beginPath();
+          ctx.moveTo(x, midY * 0.3);
+          ctx.lineTo(x - 6, midY - 8);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x, midY * 0.3);
+          ctx.lineTo(x - 4, midY + 14 * (1 - t * 0.5));
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawCoconut(x, y, r, rot) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot || 0);
+
+        // Base
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.2, 0, 0, r);
+        grad.addColorStop(0, '#8a6242');
+        grad.addColorStop(1, '#5a3a22');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.05, r, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fibery lines
+        ctx.strokeStyle = 'rgba(40, 25, 12, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.65, r * 0.9, 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.2, r * 0.9, -0.1, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Dots
+        ctx.fillStyle = '#3f2716';
+        for (let i = 0; i < 3; i++) {
+          const a = -Math.PI / 2 + i * 0.6 - 0.6;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * r * 0.28, Math.sin(a) * r * 0.28 - r * 0.1, 1.8, 2.4, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Highlight
+        ctx.fillStyle = 'rgba(255, 230, 200, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.35, r * 0.22, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawBasket() {
+        const x = basket.x;
+        const y = basket.y;
+        const w = basket.w;
+        const h = basket.h;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.12)';
+        ctx.beginPath();
+        ctx.ellipse(0, h * 0.45, w * 0.52, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Back rim
+        ctx.strokeStyle = '#8a5a2b';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.ellipse(0, -h * 0.28, w * 0.5, 10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Basket body
+        const bodyGrad = ctx.createLinearGradient(0, -h * 0.2, 0, h * 0.45);
+        bodyGrad.addColorStop(0, '#d39a5a');
+        bodyGrad.addColorStop(1, '#a86a36');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.5, -h * 0.25);
+        ctx.lineTo(-w * 0.36, h * 0.35);
+        ctx.quadraticCurveTo(0, h * 0.55, w * 0.36, h * 0.35);
+        ctx.lineTo(w * 0.5, -h * 0.25);
+        ctx.closePath();
+        ctx.fill();
+
+        // Weave
+        ctx.strokeStyle = 'rgba(90, 50, 20, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let i = -4; i <= 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * 10, -h * 0.22);
+          ctx.lineTo(i * 7, h * 0.38);
+          ctx.stroke();
+        }
+        for (let j = 0; j < 4; j++) {
+          const yy = -h * 0.1 + j * 13;
+          const inset = 6 + j * 3;
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.5 + inset, yy);
+          ctx.quadraticCurveTo(0, yy + 8, w * 0.5 - inset, yy);
+          ctx.stroke();
+        }
+
+        // Front rim
+        ctx.strokeStyle = '#b06f3a';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(0, -h * 0.25, w * 0.5, 10, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.strokeStyle = '#7a4e27';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, -h * 0.25, w * 0.5, 10, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of state.particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawCoconuts() {
+        for (const c of state.coconuts) {
+          drawCoconut(c.x, c.y, c.r, c.rot);
+        }
+      }
+
+      function drawIdleHint() {
+        if (state.mode === 'playing' || state.mode === 'boat') return;
+        // Subtle ground hint when idle
+        ctx.save();
+        ctx.fillStyle = 'rgba(31, 95, 58, 0.08)';
+        ctx.font = '16px "Trebuchet MS", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Move the basket to catch coconuts', W / 2, H - 18);
+        ctx.restore();
+      }
+
+      function drawBoatScene() {
+        // Water background (looking down into the sea from the boat)
+        const sea = ctx.createLinearGradient(0, 0, 0, H);
+        sea.addColorStop(0, '#7edff2');
+        sea.addColorStop(0.25, '#3fb9d4');
+        sea.addColorStop(0.6, '#1f93b3');
+        sea.addColorStop(1, '#146a8a');
+        ctx.fillStyle = sea;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sunlight caustics
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.strokeStyle = '#eaffff';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 18; i++) {
+          const y = 30 + i * 32;
+          ctx.beginPath();
+          for (let x = -40; x <= W + 40; x += 40) {
+            const yy = y + Math.sin((x + state.animTime * 1.2 + i * 50) * 0.02) * 10;
+            if (x === -40) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Deep water bands
+        ctx.fillStyle = 'rgba(0, 40, 70, 0.08)';
+        for (let i = 0; i < 6; i++) {
+          const y = 120 + i * 80;
+          ctx.fillRect(0, y, W, 22);
+        }
+
+        // Fish under the boat (thousands)
+        drawFishSchool();
+
+        // Sea floor hints far below
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = '#1e6b5f';
+        ctx.beginPath();
+        ctx.ellipse(180, H - 20, 220, 50, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(620, H + 10, 280, 70, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#2f8a63';
+        for (let i = 0; i < 18; i++) {
+          const x = (i * 73) % W;
+          const h = 18 + (i % 5) * 8;
+          ctx.beginPath();
+          ctx.ellipse(x, H - 10, 8, h, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Glass-bottom boat frame (you are inside it)
+        drawBoatInterior();
+
+        // Timer HUD
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 251, 240, 0.94)';
+        ctx.strokeStyle = 'rgba(31, 95, 58, 0.15)';
+        ctx.lineWidth = 2;
+        const boxW = 260;
+        const boxH = 54;
+        const boxX = W / 2 - boxW / 2;
+        const boxY = 14;
+        roundRect(ctx, boxX, boxY, boxW, boxH, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#1f5f3a';
+        ctx.font = 'bold 18px "Trebuchet MS", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Glass boat ride: ' + formatTime(state.boatTimeLeft), W / 2, boxY + boxH / 2 + 1);
+        ctx.restore();
+
+        // Hint
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = '14px "Trebuchet MS", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('You are in the glass boat  •  Watch the fish below', W / 2, H - 14);
+        ctx.restore();
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawFishSchool() {
+        // Draw all fish (small and simple for performance)
+        for (const f of state.fish) {
+          ctx.save();
+          ctx.globalAlpha = f.alpha;
+          ctx.translate(f.x, f.y);
+          const dir = f.vx >= 0 ? 1 : -1;
+          const wiggle = Math.sin(f.wiggle) * 1.5;
+          ctx.fillStyle = f.color;
+
+          // body
+          ctx.beginPath();
+          ctx.ellipse(0, wiggle * 0.2, f.size, f.size * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // tail
+          ctx.beginPath();
+          ctx.moveTo(-dir * f.size * 0.9, wiggle * 0.2);
+          ctx.lineTo(-dir * f.size * 1.6, -f.size * 0.45 + wiggle * 0.4);
+          ctx.lineTo(-dir * f.size * 1.6, f.size * 0.45 + wiggle * 0.4);
+          ctx.closePath();
+          ctx.fill();
+
+          // eye
+          ctx.globalAlpha = Math.min(1, f.alpha + 0.2);
+          ctx.fillStyle = '#103040';
+          ctx.beginPath();
+          ctx.arc(dir * f.size * 0.45, -f.size * 0.08 + wiggle * 0.2, Math.max(0.7, f.size * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+
+      function drawBoatInterior() {
+        const cx = boat.x;
+        const cy = boat.y;
+
+        // The transparent glass window (you look through this at fish)
+        const winW = 520;
+        const winH = 300;
+        const left = cx - winW / 2;
+        const top = cy - winH / 2;
+        const radius = 46;
+
+        ctx.save();
+
+        // Outer dim area (boat floor around the glass)
+        ctx.fillStyle = 'rgba(120, 88, 52, 0.18)';
+        // top
+        ctx.fillRect(0, 0, W, top);
+        // bottom
+        ctx.fillRect(0, top + winH, W, H - (top + winH));
+        // left
+        ctx.fillRect(0, top, left, winH);
+        // right
+        ctx.fillRect(left + winW, top, W - (left + winW), winH);
+
+        // Boat rim/frame
+        ctx.strokeStyle = 'rgba(245, 250, 255, 0.95)';
+        ctx.lineWidth = 10;
+        roundRect(ctx, left, top, winW, winH, radius);
+        ctx.stroke();
+
+        // Inner rim
+        ctx.strokeStyle = 'rgba(170, 225, 240, 0.95)';
+        ctx.lineWidth = 4;
+        roundRect(ctx, left + 10, top + 10, winW - 20, winH - 20, radius - 8);
+        ctx.stroke();
+
+        // Glass sheen
+        ctx.save();
+        roundRect(ctx, left, top, winW, winH, radius);
+        ctx.clip();
+        const sheen = ctx.createLinearGradient(left, top, left + winW, top + winH);
+        sheen.addColorStop(0, 'rgba(255,255,255,0.12)');
+        sheen.addColorStop(0.35, 'rgba(255,255,255,0.0)');
+        sheen.addColorStop(0.7, 'rgba(255,255,255,0.08)');
+        sheen.addColorStop(1, 'rgba(255,255,255,0.0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(left, top, winW, winH);
+
+        // reflections
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(left + 40, top + 35);
+        ctx.lineTo(left + 160, top + 35);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(left + winW - 120, top + winH - 30);
+        ctx.lineTo(left + winW - 40, top + winH - 30);
+        ctx.stroke();
+        ctx.restore();
+
+        // Boat structure (front/back beams) so you feel inside it
+        ctx.strokeStyle = 'rgba(210, 235, 245, 0.9)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(left - 30, top + winH * 0.5);
+        ctx.lineTo(left + winW + 30, top + winH * 0.5);
+        ctx.stroke();
+
+        // Side rails
+        ctx.strokeStyle = 'rgba(232, 246, 252, 0.95)';
+        ctx.lineWidth = 12;
+        roundRect(ctx, left - 26, top - 26, winW + 52, winH + 52, radius + 18);
+        ctx.stroke();
+
+        // Corner bolts
+        const bolts = [
+          [left + 18, top + 18], [left + winW - 18, top + 18],
+          [left + 18, top + winH - 18], [left + winW - 18, top + winH - 18]
+        ];
+        ctx.fillStyle = 'rgba(220, 240, 248, 0.95)';
+        for (const [bx, by] of bolts) {
+          ctx.beginPath();
+          ctx.arc(bx, by, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Small label
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.font = 'bold 13px "Trebuchet MS", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GLASS-BOTTOM VIEW', cx, top + winH - 18);
+
+        ctx.restore();
+      }
+
+      function drawFish(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, Math.abs(s));
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(-13, -4);
+        ctx.lineTo(-13, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, W, H);
+        if (state.mode === 'boat') {
+          drawBoatScene();
+          return;
+        }
+        drawBackground();
+        drawPalmTree();
+        drawCoconuts();
+        drawBasket();
+        drawParticles();
+        drawIdleHint();
+      }
+
+      let lastTime = 0;
+      function loop(now) {
+        const dt = lastTime ? Math.min(40, now - lastTime) : 16.67;
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Input handling
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          keys.left = true;
+          e.preventDefault();
+        }
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          keys.right = true;
+          e.preventDefault();
+        }
+        if ((e.key === 'Enter' || e.key === ' ') && state.mode !== 'playing' && state.mode !== 'boat') {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      });
+
+      function pointerToCanvasX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = W / rect.width;
+        return (clientX - rect.left) * scaleX;
+      }
+
+      function handlePointer(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = W / rect.width;
+        const scaleY = H / rect.height;
+        const x = (clientX - rect.left) * scaleX;
+        const y = (clientY - rect.top) * scaleY;
+
+        if (state.mode === 'boat') {
+          return; // boat stays still
+        } else {
+          basket.targetX = clamp(x, basket.w / 2 + 8, W - basket.w / 2 - 8);
+        }
+      }
+
+      canvas.addEventListener('pointermove', (e) => {
+        handlePointer(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        handlePointer(e.clientX, e.clientY);
+      });
+
+      // Prevent page scrolling on touch drag over the canvas
+      canvas.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+
+      startBtn.addEventListener('click', () => {
+        startGame();
+        startBtn.blur();
+      });
+
+      boatBtn.addEventListener('click', () => {
+        startBoatRide();
+        boatBtn.blur();
+      });
+
+      // Initial render
+      resetGame();
+      render();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
