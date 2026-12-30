@@ -234,6 +234,7 @@
         <div class="pill"><span class="label">Score</span><span id="score">0</span></div>
         <div class="pill"><span class="label">Best</span><span id="best">0</span></div>
         <div class="pill"><span class="label">Lives</span><span id="lives">3</span></div>
+        <div class="pill"><span class="label">Basket</span><span id="basket-count">0</span></div>
       </div>
     </div>
 
@@ -248,6 +249,7 @@
           <div class="controls-hint" id="controls-hint">
             <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move
             &nbsp;&bull;&nbsp; Mouse or touch to drag
+            &nbsp;&bull;&nbsp; <kbd>Space</kbd> throw coconut (needs basket coconut, -2 score)
           </div>
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
             <button id="start-btn" type="button">Play</button>
@@ -270,6 +272,7 @@
       const scoreEl = document.getElementById('score');
       const bestEl = document.getElementById('best');
       const livesEl = document.getElementById('lives');
+      const basketCountEl = document.getElementById('basket-count');
       const overlay = document.getElementById('overlay');
       const overlayTitle = document.getElementById('overlay-title');
       const overlayText = document.getElementById('overlay-text');
@@ -291,6 +294,7 @@
       const state = {
         mode: 'idle', // idle | playing | over | boat
         score: 0,
+        scoreDebt: 0,
         best: loadBest(),
         previousBest: loadBest(),
         lives: 3,
@@ -300,6 +304,7 @@
         spawnInterval: 95,
         speed: 2.2,
         coconuts: [],
+        thrownCoconuts: [],
         particles: [],
         fish: [],
         clouds: [
@@ -308,7 +313,23 @@
           { x: 760, y: 60, s: 0.7, v: 0.15 }
         ],
         boatTimeLeft: 0,
-        boatUnlocked: false
+        boatUnlocked: false,
+        throwCooldown: 0,
+        basketCoconuts: 0
+      };
+
+      const crab = {
+        x: 80,
+        y: H - 70,
+        w: 54,
+        h: 28,
+        speed: 1.4,
+        dir: 1,
+        active: false,
+        cooldown: 0,
+        pinch: 0,
+        charge: 0,
+        retarget: 0
       };
 
       const boat = {
@@ -338,15 +359,32 @@
         return Math.max(min, Math.min(max, v));
       }
 
+      function resetCrab() {
+        const fromLeft = Math.random() < 0.5;
+        crab.dir = fromLeft ? 1 : -1;
+        crab.x = fromLeft ? -50 : W + 50;
+        crab.y = H - 72;
+        crab.speed = 0.9 + Math.random() * 0.35;
+        crab.active = true;
+        crab.cooldown = 0;
+        crab.pinch = 0;
+        crab.charge = 0;
+        crab.retarget = 0;
+      }
+
       function resetGame() {
         state.score = 0;
+        state.scoreDebt = 0;
         state.lives = 3;
         state.time = 0;
         state.spawnTimer = 40;
         state.spawnInterval = 95;
         state.speed = 2.2;
         state.coconuts = [];
+        state.thrownCoconuts = [];
         state.particles = [];
+        state.throwCooldown = 0;
+        state.basketCoconuts = 0;
         state.boatUnlocked = false;
         state.previousBest = state.best;
         basket.x = W / 2;
@@ -356,6 +394,7 @@
         boat.targetX = boat.x;
         boat.targetY = boat.y;
         boat.bob = 0;
+        resetCrab();
         syncHud();
       }
 
@@ -363,6 +402,45 @@
         scoreEl.textContent = String(state.score);
         bestEl.textContent = String(state.best);
         livesEl.textContent = String(state.lives);
+        basketCountEl.textContent = String(state.basketCoconuts);
+      }
+
+      function throwCoconut() {
+        if (state.mode !== 'playing') return;
+        if (state.throwCooldown > 0) return;
+        if (state.basketCoconuts <= 0) return; // need a coconut in the basket
+
+        // Throw uses 1 coconut from basket and costs 2 points
+        state.basketCoconuts -= 1;
+        state.score -= 2;
+        if (state.score < 0) {
+          state.scoreDebt += Math.abs(state.score);
+          state.score = 0;
+        }
+        state.throwCooldown = 18;
+        syncHud();
+
+        // Aim toward the crab if active, otherwise throw in last move direction
+        let dir = 1;
+        if (crab.active) {
+          dir = crab.x >= basket.x ? 1 : -1;
+        } else if (keys.left) {
+          dir = -1;
+        } else if (keys.right) {
+          dir = 1;
+        } else {
+          dir = basket.targetX >= basket.x ? 1 : -1;
+        }
+
+        state.thrownCoconuts.push({
+          x: basket.x + dir * 20,
+          y: basket.y + 22,
+          vx: dir * 8.5,
+          vy: 0,
+          r: 11,
+          rot: 0,
+          vr: dir * 0.12
+        });
       }
 
       function startGame() {
@@ -572,6 +650,75 @@
 
         basket.x = clamp(basket.x, basket.w / 2 + 8, W - basket.w / 2 - 8);
 
+        if (state.throwCooldown > 0) state.throwCooldown--;
+
+        // Crab enemy: crawls toward the human and bites
+        if (crab.cooldown > 0) {
+          crab.cooldown--;
+          if (crab.cooldown <= 0) resetCrab();
+        } else if (crab.active) {
+          crab.pinch += 0.12;
+
+          // Chase the player, but give them room to escape.
+          if (crab.retarget <= 0) {
+            const dx = basket.x - crab.x;
+            crab.dir = dx >= 0 ? 1 : -1;
+            crab.retarget = 18; // re-aim periodically so you can dodge
+          } else {
+            crab.retarget--;
+          }
+
+          // Small bursts of speed, but overall slower than the player.
+          crab.charge += 0.02;
+          const burst = 0.85 + Math.sin(crab.charge) * 0.15;
+          const speed = crab.speed * burst * (1 + Math.min(0.25, state.time / 6000));
+          crab.x += crab.dir * speed;
+
+          // If it crawls past the player and off-screen, it gives up and comes back later.
+          if ((crab.dir === 1 && crab.x > W + 60) || (crab.dir === -1 && crab.x < -60)) {
+            crab.active = false;
+            crab.cooldown = 90;
+          }
+
+          // Bite collision with human (small window so you can dodge)
+          const crabHitX = Math.abs(crab.x - basket.x) < 26;
+          const crabHitY = Math.abs(crab.y - (basket.y + 28)) < 24;
+          if (crabHitX && crabHitY) {
+            state.lives -= 1;
+            spawnSandBurst(basket.x, basket.y + 30);
+            syncHud();
+            crab.active = false;
+            crab.cooldown = 90; // brief pause before respawn
+            if (state.lives <= 0) {
+              gameOver();
+              return;
+            }
+          }
+        }
+
+        // Thrown coconuts (press Space to throw at crab, costs 2 score)
+        for (let i = state.thrownCoconuts.length - 1; i >= 0; i--) {
+          const t = state.thrownCoconuts[i];
+          t.x += t.vx;
+          t.y += t.vy;
+          t.rot += t.vr;
+
+          // Hit crab
+          if (crab.active && Math.abs(t.x - crab.x) < 34 && Math.abs(t.y - crab.y) < 32) {
+            spawnSandBurst(crab.x, crab.y - 5);
+            state.thrownCoconuts.splice(i, 1);
+            crab.active = false;
+            crab.cooldown = 120;
+            continue;
+          }
+
+          // Off screen or hit ground
+          if (t.x < -40 || t.x > W + 40 || t.y > H - 40) {
+            if (t.y > H - 40) spawnSandBurst(t.x, H - 60);
+            state.thrownCoconuts.splice(i, 1);
+          }
+        }
+
         // Spawn
         state.spawnTimer--;
         if (state.spawnTimer <= 0) {
@@ -604,7 +751,12 @@
           const withinY = c.y + c.r >= basketTop && c.y - c.r <= basketTop + 22 && c.vy > 0;
           if (withinX && withinY) {
             state.coconuts.splice(i, 1);
-            state.score += 1;
+            state.basketCoconuts += 1;
+            if (state.scoreDebt > 0) {
+              state.scoreDebt -= 1;
+            } else {
+              state.score += 1;
+            }
             spawnCatchBurst(c.x, basketTop);
             syncHud();
             continue;
@@ -888,6 +1040,120 @@
         ctx.beginPath();
         ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.35, r * 0.22, -0.4, 0, Math.PI * 2);
         ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawCrab() {
+        if (state.mode !== 'playing') return;
+        if (!crab.active) return;
+
+        const x = crab.x;
+        const y = crab.y;
+        const dir = crab.dir;
+        const pinch = Math.sin(crab.pinch) * 0.25;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(dir, 1);
+
+        // legs
+        ctx.strokeStyle = '#c84b3a';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          const lx = -14 + i * 10;
+          const ly = 6 + (i % 2) * 2;
+          ctx.beginPath();
+          ctx.moveTo(lx, 0);
+          ctx.lineTo(lx - 6, ly);
+          ctx.lineTo(lx - 10, ly + 4);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(lx + 4, 0);
+          ctx.lineTo(lx + 10, ly);
+          ctx.lineTo(lx + 14, ly + 4);
+          ctx.stroke();
+        }
+
+        // body
+        ctx.fillStyle = '#e35a46';
+        ctx.beginPath();
+        ctx.ellipse(0, -2, 22, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f07a67';
+        ctx.beginPath();
+        ctx.ellipse(-3, -6, 12, 7, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // eyes
+        ctx.strokeStyle = '#c84b3a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -14);
+        ctx.lineTo(-8, -24);
+        ctx.moveTo(6, -14);
+        ctx.lineTo(8, -24);
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-8, -25, 4, 0, Math.PI * 2);
+        ctx.arc(8, -25, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#222';
+        ctx.beginPath();
+        ctx.arc(-7, -24, 1.8, 0, Math.PI * 2);
+        ctx.arc(9, -24, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // claws
+        ctx.strokeStyle = '#d14d3d';
+        ctx.lineWidth = 4;
+        // left arm/claw
+        ctx.beginPath();
+        ctx.moveTo(-18, -6);
+        ctx.lineTo(-32, -10);
+        ctx.stroke();
+        // right arm/claw (pinching toward player/front)
+        ctx.beginPath();
+        ctx.moveTo(18, -6);
+        ctx.lineTo(34, -10);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e35a46';
+        // left claw
+        ctx.save();
+        ctx.translate(-34, -12);
+        ctx.rotate(-0.3 + pinch);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 5, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b93f31';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(6, -2);
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(6, 3);
+        ctx.stroke();
+        ctx.restore();
+
+        // right claw
+        ctx.save();
+        ctx.translate(36, -12);
+        ctx.rotate(0.3 - pinch);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 5, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b93f31';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-6, -2);
+        ctx.lineTo(5, 0);
+        ctx.moveTo(-6, 3);
+        ctx.lineTo(5, 0);
+        ctx.stroke();
+        ctx.restore();
 
         ctx.restore();
       }
@@ -1320,6 +1586,12 @@
         ctx.restore();
       }
 
+      function drawThrownCoconuts() {
+        for (const t of state.thrownCoconuts) {
+          drawCoconut(t.x, t.y, t.r, t.rot);
+        }
+      }
+
       function render() {
         ctx.clearRect(0, 0, W, H);
         if (state.mode === 'boat') {
@@ -1329,6 +1601,8 @@
         drawBackground();
         drawPalmTree();
         drawCoconuts();
+        drawThrownCoconuts();
+        drawCrab();
         drawBasket();
         drawParticles();
         drawIdleHint();
@@ -1352,6 +1626,10 @@
         if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
           keys.right = true;
           e.preventDefault();
+        }
+        if (e.key === ' ' && state.mode === 'playing') {
+          e.preventDefault();
+          throwCoconut();
         }
         if ((e.key === 'Enter' || e.key === ' ') && state.mode !== 'playing' && state.mode !== 'boat') {
           e.preventDefault();
