@@ -259,7 +259,10 @@
       </div>
     </div>
 
-    <p class="footer-note">Tip: the longer you last, the faster the coconuts fall.</p>
+    <p class="footer-note">
+      Tip: the longer you last, the faster the coconuts fall.
+      <button id="reset-best-btn" type="button" style="margin-left:10px; padding:6px 10px; font-size:12px; box-shadow:none; border:1px solid rgba(31,95,58,0.2); background:#fff8e8; color:#4a6a5c; border-radius:8px; cursor:pointer;">Reset best</button>
+    </p>
   </div>
 
   <script>
@@ -280,6 +283,7 @@
       const startBtn = document.getElementById('start-btn');
       const boatBtn = document.getElementById('boat-btn');
       const controlsHint = document.getElementById('controls-hint');
+      const resetBestBtn = document.getElementById('reset-best-btn');
 
       const STORAGE_KEY = 'palm-tree-best';
 
@@ -1708,6 +1712,17 @@
       boatBtn.addEventListener('click', () => {
         startBoatRide();
         boatBtn.blur();
+      });
+
+      resetBestBtn.addEventListener('click', () => {
+        state.best = 0;
+        state.previousBest = 0;
+        saveBest(0);
+        try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+        syncHud();
+        resetBestBtn.textContent = 'Best reset!';
+        setTimeout(() => { resetBestBtn.textContent = 'Reset best'; }, 1200);
+        resetBestBtn.blur();
       });
 
       // Initial render
